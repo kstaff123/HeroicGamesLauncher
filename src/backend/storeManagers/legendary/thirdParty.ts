@@ -2,9 +2,15 @@ import { LogPrefix, logWarning, logError } from 'backend/logger'
 import { InstalledJsonMetadata } from 'common/types/legendary'
 import { existsSync, readFileSync } from 'fs'
 import { readFile, writeFile } from 'fs/promises'
-import { thirdPartyInstalled } from './constants'
+import { getActiveLegendaryConfigPath } from './profiles'
+import { join } from 'path'
+
+function thirdPartyInstalledPath() {
+  return join(getActiveLegendaryConfigPath(), 'third-party-installed.json')
+}
 
 const getInstalledGames = (): [string, InstalledJsonMetadata][] => {
+  const thirdPartyInstalled = thirdPartyInstalledPath()
   if (existsSync(thirdPartyInstalled)) {
     try {
       const thirdPartyData = JSON.parse(
@@ -30,6 +36,7 @@ const getInstalledGames = (): [string, InstalledJsonMetadata][] => {
 
 const addInstalledGame = async (appName: string, platform: string) => {
   const installedAppNames = []
+  const thirdPartyInstalled = thirdPartyInstalledPath()
 
   if (existsSync(thirdPartyInstalled)) {
     try {
@@ -60,6 +67,7 @@ const addInstalledGame = async (appName: string, platform: string) => {
 
 const removeInstalledGame = async (appName: string) => {
   const installedAppNames = []
+  const thirdPartyInstalled = thirdPartyInstalledPath()
   try {
     const buffer = await readFile(thirdPartyInstalled, 'utf-8')
     installedAppNames.push(...(JSON.parse(buffer) as [string, string][]))

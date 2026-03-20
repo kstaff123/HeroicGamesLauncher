@@ -20,6 +20,7 @@ import {
 import { UserData } from 'common/types/gog'
 import { NileUserData } from './nile'
 import { ZoomCredentials } from './zoom'
+import { EpicProfile } from './legendary'
 
 export interface StoreStructure {
   configStore: {
@@ -51,6 +52,10 @@ export interface StoreStructure {
     settings: AppSettings
     skipVcRuntime: boolean
     showSnapWarning: boolean
+    epic?: {
+      profiles: Record<string, EpicProfile>
+      activeProfileId: string
+    }
   }
   wineDownloaderInfoStore: {
     'wine-releases': WineVersionInfo[]

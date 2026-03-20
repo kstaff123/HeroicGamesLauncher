@@ -132,7 +132,15 @@ import {
   wikiLink,
   wineprefixFAQ
 } from './constants/urls'
-import { legendaryInstalled } from './storeManagers/legendary/constants'
+import {
+  createEpicProfile,
+  deleteEpicProfile,
+  ensureEpicProfilesInitialized,
+  getActiveEpicProfile,
+  getActiveLegendaryConfigPath,
+  getEpicProfiles,
+  setActiveEpicProfile
+} from './storeManagers/legendary/profiles'
 import {
   isCLIFullscreen,
   isCLINoGui,
@@ -160,9 +168,46 @@ app.commandLine?.appendSwitch('ozone-platform-hint', 'auto')
 if (isLinux) app.commandLine?.appendSwitch('--gtk-version', '3')
 
 const { showOpenDialog } = dialog
+let legendaryInstalledWatcher: ReturnType<typeof watch> | undefined
+let legendaryWatchTimeout: NodeJS.Timeout | undefined
+
+function getActiveLegendaryInstalledPath() {
+  return join(getActiveLegendaryConfigPath(), 'installed.json')
+}
+
+function restartLegendaryInstalledWatcher() {
+  if (legendaryInstalledWatcher) {
+    legendaryInstalledWatcher.close()
+    legendaryInstalledWatcher = undefined
+  }
+  if (legendaryWatchTimeout) {
+    clearTimeout(legendaryWatchTimeout)
+    legendaryWatchTimeout = undefined
+  }
+
+  const installedPath = getActiveLegendaryInstalledPath()
+  if (!existsSync(installedPath)) {
+    return
+  }
+
+  legendaryInstalledWatcher = watch(installedPath, () => {
+    logInfo('installed.json updated, refreshing library', LogPrefix.Legendary)
+    if (legendaryWatchTimeout) clearTimeout(legendaryWatchTimeout)
+    legendaryWatchTimeout = setTimeout(
+      LegendaryLibraryManager.refreshInstalled,
+      500
+    )
+  })
+}
+
+function syncLegendaryUserCompatibilityMirror() {
+  // getUserInfo() updates/deletes configStore.userInfo based on active profile
+  LegendaryUser.getUserInfo()
+}
 
 async function initializeWindow(): Promise<BrowserWindow> {
   createNecessaryFolders()
+  ensureEpicProfilesInitialized()
   configStore.set('userHome', userHome)
   const mainWindow = createMainWindow()
 
@@ -790,7 +835,50 @@ addHandler('getAmazonUserInfo', async () => NileUser.getUserData())
 // Checks if the user have logged in with Legendary already
 addHandler('isLoggedIn', LegendaryUser.isLoggedIn)
 
-addHandler('login', async (event, sid) => LegendaryUser.login(sid))
+addHandler('login', async (event, sid) => {
+  const result = await LegendaryUser.login(sid)
+  if (result.status === 'done') {
+    syncLegendaryUserCompatibilityMirror()
+    restartLegendaryInstalledWatcher()
+  }
+  return result
+})
+addHandler('getEpicProfiles', async () => {
+  const activeProfile = getActiveEpicProfile()
+  return {
+    activeProfileId: activeProfile.id,
+    profiles: getEpicProfiles()
+  }
+})
+addHandler('createEpicProfile', async (event, label) => {
+  const profile = createEpicProfile(label)
+  syncLegendaryUserCompatibilityMirror()
+  restartLegendaryInstalledWatcher()
+  return {
+    activeProfileId: profile.id,
+    profiles: getEpicProfiles()
+  }
+})
+addHandler('setActiveEpicProfile', async (event, profileId) => {
+  const profile = setActiveEpicProfile(profileId)
+  syncLegendaryUserCompatibilityMirror()
+  await libraryManagerMap['legendary'].refresh()
+  restartLegendaryInstalledWatcher()
+  return {
+    activeProfileId: profile.id,
+    profiles: getEpicProfiles()
+  }
+})
+addHandler('deleteEpicProfile', async (event, profileId) => {
+  const activeProfile = deleteEpicProfile(profileId)
+  syncLegendaryUserCompatibilityMirror()
+  await libraryManagerMap['legendary'].refresh()
+  restartLegendaryInstalledWatcher()
+  return {
+    activeProfileId: activeProfile.id,
+    profiles: getEpicProfiles()
+  }
+})
 addHandler('authGOG', async (event, code) => GOGUser.login(code))
 addHandler('logoutLegendary', LegendaryUser.logout)
 addListener('logoutGOG', GOGUser.logout)
@@ -864,18 +952,8 @@ addListener('setSetting', (event, { appName, key, value }) => {
   }
 })
 
-// Watch the installed games file and trigger a refresh on the installed games if something changes
-if (existsSync(legendaryInstalled)) {
-  let watchTimeout: NodeJS.Timeout | undefined
-  watch(legendaryInstalled, () => {
-    logInfo('installed.json updated, refreshing library', LogPrefix.Legendary)
-    // `watch` might fire twice (while Legendary/we are still writing chunks of the file), which would in turn make LegendaryLibrary fail to
-    // decode the JSON data. So instead of immediately calling LegendaryLibrary.get().refreshInstalled(), call it only after no writes happen
-    // in a 500ms timespan
-    if (watchTimeout) clearTimeout(watchTimeout)
-    watchTimeout = setTimeout(LegendaryLibraryManager.refreshInstalled, 500)
-  })
-}
+// Watch the active profile installed file and refresh installed games if it changes
+restartLegendaryInstalledWatcher()
 
 addHandler('refreshLibrary', async (e, library?) => {
   if (library !== undefined && library !== 'all') {

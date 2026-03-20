@@ -13,15 +13,15 @@ import { setCurrentDownloadSize } from '../games'
 import { runRunnerCommand as runLegendaryCommand } from '../library'
 import { Path } from 'backend/schemas'
 import { toolsPath } from 'backend/constants/paths'
-import { legendaryConfigPath } from '../constants'
+import { getActiveLegendaryConfigPath } from '../profiles'
 import { isLinux } from 'backend/constants/environment'
 
 import type { Runner } from 'common/types'
 
 const currentVersionPath = () =>
-  join(legendaryConfigPath, 'overlay_version.json')
+  join(getActiveLegendaryConfigPath(), 'overlay_version.json')
 const installedVersionPath = () =>
-  join(legendaryConfigPath, 'overlay_install.json')
+  join(getActiveLegendaryConfigPath(), 'overlay_install.json')
 const defaultInstallPath = () => join(toolsPath, 'eos_overlay')
 const eosOverlayAppName = '98bc04bc842e4906993fd6d6644ffb8d'
 

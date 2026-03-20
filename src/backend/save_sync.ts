@@ -14,7 +14,12 @@ import {
 import { app } from 'electron'
 import { gameManagerMap, libraryManagerMap } from 'backend/storeManagers'
 import { LegendaryAppName } from './storeManagers/legendary/commands/base'
-import { legendaryInstalled } from './storeManagers/legendary/constants'
+import { getActiveLegendaryConfigPath } from './storeManagers/legendary/profiles'
+import { join } from 'path'
+
+function getLegendaryInstalledPath() {
+  return join(getActiveLegendaryConfigPath(), 'installed.json')
+}
 
 async function getDefaultSavePath(
   appName: string,
@@ -49,7 +54,7 @@ async function getDefaultLegendarySavePath(appName: string): Promise<string> {
     )
     // FIXME: This isn't really that safe
     try {
-      const installedJsonLoc = legendaryInstalled
+      const installedJsonLoc = getLegendaryInstalledPath()
       const installedJsonData = JSON.parse(
         readFileSync(installedJsonLoc, 'utf-8')
       )

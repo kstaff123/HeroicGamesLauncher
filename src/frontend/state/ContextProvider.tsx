@@ -5,8 +5,13 @@ import { ContextType } from 'frontend/types'
 const initialContext: ContextType = {
   epic: {
     library: [],
+    profiles: [],
+    activeProfileId: 'default',
     login: async () => Promise.resolve(''),
-    logout: async () => Promise.resolve()
+    logout: async () => Promise.resolve(),
+    createProfile: async () => Promise.resolve(),
+    setActiveProfile: async () => Promise.resolve(),
+    deleteProfile: async () => Promise.resolve()
   },
   gog: {
     library: [],

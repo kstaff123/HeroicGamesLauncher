@@ -36,6 +36,7 @@ export default React.memo(function NewLogin() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [showSidLogin, setShowSidLogin] = useState(false)
+  const [newEpicProfileLabel, setNewEpicProfileLabel] = useState('')
   const [isEpicLoggedIn, setIsEpicLoggedIn] = useState(Boolean(epic.username))
   const [isGogLoggedIn, setIsGogLoggedIn] = useState(Boolean(gog.username))
   const [isAmazonLoggedIn, setIsAmazonLoggedIn] = useState(
@@ -129,6 +130,52 @@ export default React.memo(function NewLogin() {
               }}
               disabled={oldMac}
             />
+            <div className="runnerWrapper">
+              <div className="runnerButtons">
+                <label htmlFor="epic-profile-select">
+                  {t('login.epicProfile', 'Epic Profile')}
+                </label>
+                <select
+                  id="epic-profile-select"
+                  value={epic.activeProfileId}
+                  onChange={(event) =>
+                    epic.setActiveProfile(event.target.value).catch(console.error)
+                  }
+                  disabled={oldMac || epic.profiles.length === 0}
+                >
+                  {epic.profiles.map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {profile.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  value={newEpicProfileLabel}
+                  onChange={(event) => setNewEpicProfileLabel(event.target.value)}
+                  placeholder={t('login.newEpicProfile', 'New profile label')}
+                  disabled={oldMac}
+                />
+                <button
+                  onClick={() => {
+                    epic
+                      .createProfile(newEpicProfileLabel)
+                      .then(() => setNewEpicProfileLabel(''))
+                      .catch(console.error)
+                  }}
+                  disabled={oldMac}
+                >
+                  {t('button.add', 'Add')}
+                </button>
+                <button
+                  onClick={() =>
+                    epic.deleteProfile(epic.activeProfileId).catch(console.error)
+                  }
+                  disabled={oldMac || epic.profiles.length <= 1}
+                >
+                  {t('button.delete', 'Delete')}
+                </button>
+              </div>
+            </div>
             <Runner
               class="gog"
               buttonText={t('login.gog', 'GOG Login')}

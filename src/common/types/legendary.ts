@@ -2,6 +2,15 @@
 
 import { LaunchOption } from 'common/types'
 
+
+export interface EpicProfile {
+  id: string
+  label: string
+  configPath: string
+  accountId?: string
+  displayName?: string
+}
+
 // Possible platforms for `legendary list --platform`
 export type LegendaryInstallPlatform =
   | 'Windows'
