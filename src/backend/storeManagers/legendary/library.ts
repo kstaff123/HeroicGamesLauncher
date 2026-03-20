@@ -48,7 +48,7 @@ import shlex from 'shlex'
 import thirdParty from './thirdParty'
 import { Entries } from 'type-fest'
 import { runLegendaryCommandStub } from './e2eMock'
-import { legendaryConfigPath, legendaryMetadata } from './constants'
+import { getActiveLegendaryConfigPath } from './profiles'
 import { isWindows } from 'backend/constants/environment'
 
 const fallBackImage = 'fallback'
@@ -56,6 +56,15 @@ const fallBackImage = 'fallback'
 const allGames: Set<string> = new Set()
 let installedGames: Map<string, InstalledJsonMetadata> = new Map()
 const library: Map<string, GameInfo> = new Map()
+
+
+function getLegendaryMetadataPath() {
+  return join(getActiveLegendaryConfigPath(), 'metadata')
+}
+
+function getLegendaryInstalledPath() {
+  return join(getActiveLegendaryConfigPath(), 'installed.json')
+}
 
 export async function initLegendaryLibraryManager() {
   loadGamesInAccount()
@@ -66,6 +75,8 @@ export async function initLegendaryLibraryManager() {
  * Loads all of the user's games into `allGames`
  */
 export function loadGamesInAccount() {
+  allGames.clear()
+  const legendaryMetadata = getLegendaryMetadataPath()
   if (!existsSync(legendaryMetadata)) {
     return
   }
@@ -114,7 +125,7 @@ async function refreshLegendary(): Promise<ExecResult> {
  * Refresh `installedGames` from file.
  */
 export function refreshInstalled() {
-  const installedJSON = join(legendaryConfigPath, 'installed.json')
+  const installedJSON = getLegendaryInstalledPath()
 
   let installedCache: [string, InstalledJsonMetadata][] = []
   if (existsSync(installedJSON)) {
@@ -153,9 +164,13 @@ const defaultExecResult = {
 export async function refresh(): Promise<ExecResult | null> {
   logInfo('Refreshing library...', LogPrefix.Legendary)
   if (!LegendaryUser.isLoggedIn()) {
+    library.clear()
+    allGames.clear()
+    libraryStore.set('library', [])
     return defaultExecResult
   }
 
+  library.clear()
   await refreshLegendary()
   loadGamesInAccount()
   refreshInstalled()
@@ -302,7 +317,7 @@ export async function listUpdateableGames(): Promise<string[]> {
 
   // Once we ran `legendary list`, `assets.json` will be updated with the newest
   // game versions, and `installed.json` has our currently installed ones
-  const installedJsonFile = join(legendaryConfigPath, 'installed.json')
+  const installedJsonFile = getLegendaryInstalledPath()
   let installedJson: Record<string, InstalledJsonMetadata> = {}
   try {
     installedJson = JSON.parse(
@@ -326,7 +341,7 @@ export async function listUpdateableGames(): Promise<string[]> {
   }
   // ...and now go through all games in `assets.json` to get the newest version
   // HACK: Same as above,                         ↓ this isn't always `string`, but it works for now
-  const assetsJsonFile = join(legendaryConfigPath, 'assets.json')
+  const assetsJsonFile = join(getActiveLegendaryConfigPath(), 'assets.json')
   let assetsJson: Record<string, Record<string, string>[]> = {}
   try {
     assetsJson = JSON.parse(readFileSync(assetsJsonFile, { encoding: 'utf-8' }))
@@ -474,7 +489,7 @@ export function installState(appName: string, state: boolean) {
 }
 
 function loadGameMetadata(appName: string): GameMetadata {
-  const fullPath = join(legendaryMetadata, appName + '.json')
+  const fullPath = join(getLegendaryMetadataPath(), appName + '.json')
   return JSON.parse(readFileSync(fullPath, 'utf-8'))
 }
 
@@ -656,6 +671,7 @@ function loadFile(app_name: string): boolean {
  * @returns App names of loaded files.
  */
 async function loadAll(): Promise<string[]> {
+  const legendaryMetadata = getLegendaryMetadataPath()
   if (existsSync(legendaryMetadata)) {
     const loadedFiles: string[] = []
     allGames.forEach((appName) => {
@@ -697,7 +713,7 @@ export async function runRunnerCommand(
 
   // if not on a SNAP environment, set the XDG_CONFIG_HOME to the same location as the config file
   if (!process.env.SNAP) {
-    options.env.LEGENDARY_CONFIG_PATH = legendaryConfigPath
+    options.env.LEGENDARY_CONFIG_PATH = getActiveLegendaryConfigPath()
   }
 
   const commandParts = commandToArgsArray(command)

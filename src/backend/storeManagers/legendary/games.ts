@@ -80,11 +80,16 @@ import thirdParty from './thirdParty'
 import { Path } from 'backend/schemas'
 import { mkdirSync } from 'fs'
 import { configStore } from 'backend/constants/key_value_stores'
-import { epicRedistPath, legendaryInstalled } from './constants'
+import { epicRedistPath } from './constants'
+import { getActiveLegendaryConfigPath } from './profiles'
 import { isCLINoGui, isMac, isWindows } from 'backend/constants/environment'
 import { fakeEpicExePath } from 'backend/constants/paths'
 
 import type LogWriter from 'backend/logger/log_writer'
+
+function getLegendaryInstalledPath() {
+  return join(getActiveLegendaryConfigPath(), 'installed.json')
+}
 
 /**
  * Alias for `LegendaryLibrary.listUpdateableGames`
@@ -1032,7 +1037,7 @@ export async function forceUninstall(appName: string) {
   } catch (error) {
     logError(
       [
-        `Error reading ${legendaryInstalled}, could not complete operation:`,
+        `Error reading ${getLegendaryInstalledPath()}, could not complete operation:`,
         error
       ],
       LogPrefix.Legendary

@@ -40,6 +40,7 @@ import {
 } from '../helpers/electronStores'
 import { IpcRendererEvent } from 'electron'
 import { NileRegisterData } from 'common/types/nile'
+import { EpicProfile } from 'common/types/legendary'
 
 const storage: Storage = window.localStorage
 const globalSettings = configStore.get_nodefault('settings')
@@ -58,6 +59,8 @@ interface StateProps {
   epic: {
     library: GameInfo[]
     username?: string
+    profiles: EpicProfile[]
+    activeProfileId: string
   }
   gog: {
     library: GameInfo[]
@@ -170,7 +173,9 @@ class GlobalState extends PureComponent<Props> {
   state: StateProps = {
     epic: {
       library: libraryStore.get('library', []),
-      username: configStore.get_nodefault('userInfo.displayName')
+      username: configStore.get_nodefault('userInfo.displayName'),
+      profiles: [],
+      activeProfileId: 'default'
     },
     gog: {
       library: this.loadGOGLibrary(),
@@ -517,7 +522,9 @@ class GlobalState extends PureComponent<Props> {
       this.setState({
         epic: {
           library: [],
-          username: response.data?.displayName
+          username: response.data?.displayName,
+          profiles: this.state.epic.profiles,
+          activeProfileId: this.state.epic.activeProfileId
         }
       })
 
@@ -533,7 +540,9 @@ class GlobalState extends PureComponent<Props> {
       this.setState({
         epic: {
           library: [],
-          username: null
+          username: null,
+          profiles: this.state.epic.profiles,
+          activeProfileId: this.state.epic.activeProfileId
         }
       })
     })
@@ -558,6 +567,65 @@ class GlobalState extends PureComponent<Props> {
     }
 
     return response.status
+  }
+
+  refreshEpicProfiles = async () => {
+    const { profiles, activeProfileId } = await window.api.getEpicProfiles()
+    const active = profiles.find((profile) => profile.id === activeProfileId)
+    this.setState({
+      epic: {
+        ...this.state.epic,
+        profiles,
+        activeProfileId,
+        username: active?.displayName
+      }
+    })
+  }
+
+  createEpicProfile = async (label?: string) => {
+    const { profiles, activeProfileId } = await window.api.createEpicProfile(
+      label
+    )
+    this.setState({
+      epic: {
+        ...this.state.epic,
+        profiles,
+        activeProfileId,
+        username: undefined,
+        library: []
+      }
+    })
+    await this.refreshLibrary({ runInBackground: false, library: 'legendary' })
+  }
+
+  setActiveEpicProfile = async (profileId: string) => {
+    const { profiles, activeProfileId } =
+      await window.api.setActiveEpicProfile(profileId)
+    const active = profiles.find((profile) => profile.id === activeProfileId)
+    this.setState({
+      epic: {
+        ...this.state.epic,
+        profiles,
+        activeProfileId,
+        username: active?.displayName
+      }
+    })
+    await this.refreshLibrary({ runInBackground: false, library: 'legendary' })
+  }
+
+  deleteEpicProfile = async (profileId: string) => {
+    const { profiles, activeProfileId } =
+      await window.api.deleteEpicProfile(profileId)
+    const active = profiles.find((profile) => profile.id === activeProfileId)
+    this.setState({
+      epic: {
+        ...this.state.epic,
+        profiles,
+        activeProfileId,
+        username: active?.displayName
+      }
+    })
+    await this.refreshLibrary({ runInBackground: false, library: 'legendary' })
   }
 
   gogLogout = async () => {
@@ -694,7 +762,9 @@ class GlobalState extends PureComponent<Props> {
     this.setState({
       epic: {
         library: epicLibrary,
-        username: epic.username
+        username: epic.username,
+        profiles: epic.profiles,
+        activeProfileId: epic.activeProfileId
       },
       gog: {
         library: gogLibrary,
@@ -920,7 +990,7 @@ class GlobalState extends PureComponent<Props> {
       }
     )
 
-    const legendaryUser = configStore.has('userInfo')
+    const legendaryUser = await window.api.isLoggedIn()
     const gogUser = gogConfigStore.has('userData')
     const amazonUser = nileConfigStore.has('userData')
     const zoomUser = zoomConfigStore.has('isLoggedIn')
@@ -928,6 +998,7 @@ class GlobalState extends PureComponent<Props> {
     if (legendaryUser) {
       await window.api.getUserInfo()
     }
+    await this.refreshEpicProfiles()
 
     if (amazonUser) {
       await window.api.getAmazonUserInfo()
@@ -1067,8 +1138,13 @@ class GlobalState extends PureComponent<Props> {
           epic: {
             library: epic.library,
             username: epic.username,
+            profiles: epic.profiles,
+            activeProfileId: epic.activeProfileId,
             login: this.epicLogin,
-            logout: this.epicLogout
+            logout: this.epicLogout,
+            createProfile: this.createEpicProfile,
+            setActiveProfile: this.setActiveEpicProfile,
+            deleteProfile: this.deleteEpicProfile
           },
           gog: {
             library: gog.library,

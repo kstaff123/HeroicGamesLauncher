@@ -47,7 +47,11 @@ import type {
 } from '../types'
 import type { GOGCloudSavesLocation, UserData } from './gog'
 import type { NileLoginData, NileRegisterData, NileUserData } from './nile'
-import type { GameOverride, SelectiveDownload } from './legendary'
+import type {
+  EpicProfile,
+  GameOverride,
+  SelectiveDownload
+} from './legendary'
 import type { GetLogFileArgs } from 'backend/logger/paths'
 
 // ts-prune-ignore-next
@@ -190,6 +194,22 @@ interface AsyncIPCFunctions {
   login: (sid: string) => Promise<{
     status: 'done' | 'failed'
     data: UserInfo | undefined
+  }>
+  getEpicProfiles: () => Promise<{
+    profiles: EpicProfile[]
+    activeProfileId: string
+  }>
+  createEpicProfile: (label?: string) => Promise<{
+    profiles: EpicProfile[]
+    activeProfileId: string
+  }>
+  setActiveEpicProfile: (profileId: string) => Promise<{
+    profiles: EpicProfile[]
+    activeProfileId: string
+  }>
+  deleteEpicProfile: (profileId: string) => Promise<{
+    profiles: EpicProfile[]
+    activeProfileId: string
   }>
   authGOG: (code: string) => Promise<{
     status: 'done' | 'error'

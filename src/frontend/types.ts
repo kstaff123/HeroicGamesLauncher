@@ -17,6 +17,7 @@ import {
   InstallInfo
 } from 'common/types'
 import { NileLoginData, NileRegisterData } from 'common/types/nile'
+import { EpicProfile } from 'common/types/legendary'
 
 export type Category =
   | 'all'
@@ -71,8 +72,13 @@ export interface ContextType {
   epic: {
     library: GameInfo[]
     username?: string
+    profiles: EpicProfile[]
+    activeProfileId: string
     login: (sid: string) => Promise<string>
     logout: () => Promise<void>
+    createProfile: (label?: string) => Promise<void>
+    setActiveProfile: (profileId: string) => Promise<void>
+    deleteProfile: (profileId: string) => Promise<void>
   }
   gog: {
     library: GameInfo[]
